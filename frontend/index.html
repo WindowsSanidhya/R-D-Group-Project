@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
+
+<title>Soil Intelligence</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+
+    margin: 0;
+
+    min-height: 100vh;
+
+    font-family:
+        Inter,
+        system-ui,
+        sans-serif;
+
+    background:
+        radial-gradient(
+            circle at top,
+            #17251d,
+            #080b09 60%
+        );
+
+    color: white;
+
+    overflow-x: hidden;
+}
+
+.container {
+
+    max-width: 1200px;
+
+    margin: auto;
+
+    padding: 40px 24px;
+}
+
+header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    margin-bottom: 35px;
+}
+
+.title {
+
+    font-size: 32px;
+
+    font-weight: 700;
+}
+
+.subtitle {
+
+    color: #829188;
+
+    margin-top: 5px;
+}
+
+.connection {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    background: #101712;
+
+    padding: 10px 15px;
+
+    border-radius: 30px;
+}
+
+.dot {
+
+    width: 10px;
+
+    height: 10px;
+
+    border-radius: 50%;
+
+    background: #777;
+}
+
+.dot.connected {
+
+    background: #50e38a;
+
+    box-shadow:
+        0 0 15px #50e38a;
+}
+
+.grid {
+
+    display: grid;
+
+    grid-template-columns:
+        1.5fr 1fr;
+
+    gap: 20px;
+}
+
+.card {
+
+    background:
+        rgba(18, 25, 21, 0.85);
+
+    border:
+        1px solid rgba(255,255,255,0.07);
+
+    border-radius: 24px;
+
+    padding: 25px;
+
+    backdrop-filter: blur(15px);
+
+    box-shadow:
+        0 20px 60px rgba(0,0,0,0.25);
+}
+
+.moisture-card {
+
+    min-height: 420px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+}
+
+.circle {
+
+    width: 250px;
+
+    height: 250px;
+
+    border-radius: 50%;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background:
+        conic-gradient(
+            #55e895 var(--moisture),
+            #1b2820 var(--moisture)
+        );
+
+    position: relative;
+
+    transition:
+        --moisture 1s ease;
+}
+
+.circle::before {
+
+    content: "";
+
+    position: absolute;
+
+    width: 210px;
+
+    height: 210px;
+
+    border-radius: 50%;
+
+    background: #101712;
+}
+
+.circle-content {
+
+    position: relative;
+
+    z-index: 2;
+
+    text-align: center;
+}
+
+.moisture {
+
+    font-size: 58px;
+
+    font-weight: 800;
+}
+
+.percent {
+
+    font-size: 22px;
+
+    color: #718078;
+}
+
+.label {
+
+    margin-top: 15px;
+
+    color: #839089;
+}
+
+.ai-card {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 20px;
+}
+
+.ai-status {
+
+    padding: 25px;
+
+    border-radius: 18px;
+
+    background: #101712;
+}
+
+.ai-title {
+
+    color: #7d8b83;
+
+    font-size: 13px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 2px;
+}
+
+.ai-decision {
+
+    font-size: 32px;
+
+    font-weight: 800;
+
+    margin-top: 10px;
+}
+
+.reason {
+
+    color: #89978f;
+
+    margin-top: 8px;
+
+    line-height: 1.5;
+}
+
+.pump {
+
+    padding: 20px;
+
+    border-radius: 18px;
+
+    background: #101712;
+
+}
+
+.pump-status {
+
+    font-size: 25px;
+
+    font-weight: 700;
+
+    margin-top: 8px;
+}
+
+.water-animation {
+
+    width: 100%;
+
+    height: 8px;
+
+    border-radius: 10px;
+
+    background: #1c2921;
+
+    margin-top: 20px;
+
+    overflow: hidden;
+}
+
+.water-animation::after {
+
+    content: "";
+
+    display: block;
+
+    height: 100%;
+
+    width: 0%;
+
+    background: #55e895;
+
+    transition: width 1s ease;
+}
+
+.water-animation.active::after {
+
+    width: 100%;
+
+    animation:
+        watering 1s infinite alternate;
+}
+
+@keyframes watering {
+
+    from {
+        transform: translateX(-10%);
+    }
+
+    to {
+        transform: translateX(10%);
+    }
+}
+
+.controls {
+
+    display: flex;
+
+    gap: 10px;
+
+    margin-top: 20px;
+}
+
+button {
+
+    border: none;
+
+    border-radius: 12px;
+
+    padding: 12px 18px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    background: #55e895;
+
+    color: #07100a;
+
+    transition: 0.2s;
+}
+
+button:hover {
+
+    transform: translateY(-2px);
+
+    filter: brightness(1.1);
+}
+
+button.stop {
+
+    background: #26332b;
+
+    color: white;
+}
+
+.stats {
+
+    margin-top: 20px;
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(3, 1fr);
+
+    gap: 15px;
+}
+
+.stat {
+
+    padding: 20px;
+
+    border-radius: 18px;
+
+    background: #101712;
+}
+
+.stat-title {
+
+    color: #718078;
+
+    font-size: 13px;
+}
+
+.stat-value {
+
+    font-size: 22px;
+
+    font-weight: 700;
+
+    margin-top: 5px;
+}
+
+@media(max-width: 800px) {
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+
+<div>
+
+<div class="title">
+    Soil Intelligence
+</div>
+
+<div class="subtitle">
+    Local AI irrigation control system
+</div>
+
+</div>
+
+<div class="connection">
+
+<div
+    id="connectionDot"
+    class="dot"
+></div>
+
+<span id="connectionText">
+    Connecting...
+</span>
+
+</div>
+
+</header>
+
+
+<div class="grid">
+
+
+<!-- MOISTURE -->
+
+<div class="card moisture-card">
+
+<div
+    id="moistureCircle"
+    class="circle"
+    style="--moisture: 0%"
+>
+
+<div class="circle-content">
+
+<div
+    id="moisture"
+    class="moisture"
+>
+--
+</div>
+
+<div class="percent">
+    %
+</div>
+
+</div>
+
+</div>
+
+<div
+    id="moistureLabel"
+    class="label"
+>
+Waiting for sensor...
+</div>
+
+</div>
+
+
+<!-- AI -->
+
+<div class="card ai-card">
+
+<div class="ai-status">
+
+<div class="ai-title">
+    AI Decision
+</div>
+
+<div
+    id="decision"
+    class="ai-decision"
+>
+    WAITING
+</div>
+
+<div
+    id="reason"
+    class="reason"
+>
+    Waiting for sensor data...
+</div>
+
+</div>
+
+
+<div class="pump">
+
+<div class="ai-title">
+    Irrigation System
+</div>
+
+<div
+    id="pumpStatus"
+    class="pump-status"
+>
+    Pump OFF
+</div>
+
+<div
+    id="waterAnimation"
+    class="water-animation"
+></div>
+
+<div class="controls">
+
+<button onclick="water()">
+    Start Watering
+</button>
+
+<button
+    class="stop"
+    onclick="stopWatering()"
+>
+    Stop
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div class="stats">
+
+<div class="stat">
+
+<div class="stat-title">
+    RAW SENSOR
+</div>
+
+<div
+    id="raw"
+    class="stat-value"
+>
+    --
+</div>
+
+</div>
+
+<div class="stat">
+
+<div class="stat-title">
+    SYSTEM MODE
+</div>
+
+<div
+    id="mode"
+    class="stat-value"
+>
+    --
+</div>
+
+</div>
+
+<div class="stat">
+
+<div class="stat-title">
+    TARGET
+</div>
+
+<div class="stat-value">
+    60%
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<script>
+
+async function updateDashboard() {
+
+    try {
+
+        const response =
+            await fetch("/api/state");
+
+        const data =
+            await response.json();
+
+
+        // CONNECTION
+
+        const dot =
+            document.getElementById(
+                "connectionDot"
+            );
+
+        const connectionText =
+            document.getElementById(
+                "connectionText"
+            );
+
+        if (data.connected) {
+
+            dot.classList.add("connected");
+
+            connectionText.innerText =
+                "Arduino Connected";
+
+        } else {
+
+            dot.classList.remove(
+                "connected"
+            );
+
+            connectionText.innerText =
+                "Arduino Offline";
+        }
+
+
+        // MOISTURE
+
+        const moisture =
+            data.moisture ?? 0;
+
+        document.getElementById(
+            "moisture"
+        ).innerText =
+            data.moisture ?? "--";
+
+        document.getElementById(
+            "raw"
+        ).innerText =
+            data.raw_moisture ?? "--";
+
+        document.getElementById(
+            "moistureCircle"
+        ).style.setProperty(
+            "--moisture",
+            `${moisture}%`
+        );
+
+
+        // LABEL
+
+        const label =
+            document.getElementById(
+                "moistureLabel"
+            );
+
+        if (moisture < 35) {
+
+            label.innerText =
+                "Soil is dry";
+
+        } else if (moisture < 60) {
+
+            label.innerText =
+                "Moisture is moderate";
+
+        } else {
+
+            label.innerText =
+                "Optimal moisture";
+        }
+
+
+        // AI
+
+        document.getElementById(
+            "decision"
+        ).innerText =
+            data.ai_decision;
+
+        document.getElementById(
+            "reason"
+        ).innerText =
+            data.ai_reason || "No analysis yet.";
+
+
+        // PUMP
+
+        const pumpStatus =
+            document.getElementById(
+                "pumpStatus"
+            );
+
+        const animation =
+            document.getElementById(
+                "waterAnimation"
+            );
+
+        if (data.pump) {
+
+            pumpStatus.innerText =
+                "Pump ON";
+
+            animation.classList.add(
+                "active"
+            );
+
+        } else {
+
+            pumpStatus.innerText =
+                "Pump OFF";
+
+            animation.classList.remove(
+                "active"
+            );
+        }
+
+
+        // MODE
+
+        document.getElementById(
+            "mode"
+        ).innerText =
+            data.mode.toUpperCase();
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+    }
+}
+
+
+async function water() {
+
+    await fetch(
+        "/api/water",
+        {
+            method: "POST"
+        }
+    );
+
+    updateDashboard();
+}
+
+
+async function stopWatering() {
+
+    await fetch(
+        "/api/stop",
+        {
+            method: "POST"
+        }
+    );
+
+    updateDashboard();
+}
+
+
+// Update every second
+
+setInterval(
+    updateDashboard,
+    1000
+);
+
+updateDashboard();
+
+</script>
+
+</body>
+
+</html>
