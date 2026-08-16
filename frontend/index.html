@@ -1,435 +1,543 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
-
-<meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
->
-
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Soil Intelligence</title>
 
 <style>
 
-* {
-    box-sizing: border-box;
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+    --bg-0: #0a0b07;
+    --bg-1: #15170f;
+    --bg-2: #1c2016;
+    --soil-top: #26201a;
+    --soil-mid: #3c3223;
+    --clay: #d98a52;
+    --clay-dim: #8a5c3c;
+    --water: #5cc9c4;
+    --water-dim: #2f6b6a;
+    --root: #f3ecd9;
+    --muted: #8c8577;
+    --line: rgba(243, 236, 217, 0.08);
 }
 
+* { box-sizing: border-box; }
+
 body {
-
     margin: 0;
-
     min-height: 100vh;
-
-    font-family:
-        Inter,
-        system-ui,
-        sans-serif;
-
+    font-family: 'Inter', system-ui, sans-serif;
     background:
-        radial-gradient(
-            circle at top,
-            #17251d,
-            #080b09 60%
-        );
-
-    color: white;
-
+        radial-gradient(ellipse 900px 500px at 15% -10%, rgba(217, 138, 82, 0.07), transparent 60%),
+        radial-gradient(ellipse 900px 600px at 100% 10%, rgba(92, 201, 196, 0.06), transparent 55%),
+        linear-gradient(180deg, var(--bg-0), #060704 75%);
+    color: var(--root);
     overflow-x: hidden;
+    position: relative;
+}
+
+/* subtle grain */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .container {
-
-    max-width: 1200px;
-
+    max-width: 1180px;
     margin: auto;
-
-    padding: 40px 24px;
+    padding: 48px 24px 60px;
+    position: relative;
 }
 
 header {
-
     display: flex;
-
     justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+}
 
-    align-items: center;
-
-    margin-bottom: 35px;
+.eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--water);
+    text-transform: uppercase;
+    margin-bottom: 10px;
 }
 
 .title {
-
-    font-size: 32px;
-
-    font-weight: 700;
+    font-family: 'Fraunces', serif;
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
 }
 
 .subtitle {
-
-    color: #829188;
-
-    margin-top: 5px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-size: 14.5px;
 }
 
 .connection {
-
     display: flex;
-
     align-items: center;
-
-    gap: 8px;
-
-    background: #101712;
-
-    padding: 10px 15px;
-
+    gap: 9px;
+    background: var(--bg-1);
+    border: 1px solid var(--line);
+    padding: 9px 16px;
     border-radius: 30px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
 }
 
 .dot {
-
-    width: 10px;
-
-    height: 10px;
-
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-
-    background: #777;
+    background: #665;
 }
 
 .dot.connected {
-
-    background: #50e38a;
-
-    box-shadow:
-        0 0 15px #50e38a;
+    background: var(--water);
+    box-shadow: 0 0 12px var(--water);
 }
 
 .grid {
-
     display: grid;
-
-    grid-template-columns:
-        1.5fr 1fr;
-
-    gap: 20px;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 22px;
 }
 
 .card {
-
-    background:
-        rgba(18, 25, 21, 0.85);
-
-    border:
-        1px solid rgba(255,255,255,0.07);
-
-    border-radius: 24px;
-
-    padding: 25px;
-
-    backdrop-filter: blur(15px);
-
-    box-shadow:
-        0 20px 60px rgba(0,0,0,0.25);
+    background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 28px;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.35);
 }
 
-.moisture-card {
-
-    min-height: 420px;
-
-    display: flex;
-
-    flex-direction: column;
-
-    align-items: center;
-
-    justify-content: center;
-}
-
-.circle {
-
-    width: 250px;
-
-    height: 250px;
-
-    border-radius: 50%;
-
-    display: flex;
-
-    flex-direction: column;
-
-    align-items: center;
-
-    justify-content: center;
-
-    background:
-        conic-gradient(
-            #55e895 var(--moisture),
-            #1b2820 var(--moisture)
-        );
-
-    position: relative;
-
-    transition:
-        --moisture 1s ease;
-}
-
-.circle::before {
-
-    content: "";
-
-    position: absolute;
-
-    width: 210px;
-
-    height: 210px;
-
-    border-radius: 50%;
-
-    background: #101712;
-}
-
-.circle-content {
-
-    position: relative;
-
-    z-index: 2;
-
-    text-align: center;
-}
-
-.moisture {
-
-    font-size: 58px;
-
-    font-weight: 800;
-}
-
-.percent {
-
-    font-size: 22px;
-
-    color: #718078;
-}
-
-.label {
-
-    margin-top: 15px;
-
-    color: #839089;
-}
-
-.ai-card {
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 20px;
-}
-
-.ai-status {
-
-    padding: 25px;
-
-    border-radius: 18px;
-
-    background: #101712;
-}
-
-.ai-title {
-
-    color: #7d8b83;
-
-    font-size: 13px;
-
+.card-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2.5px;
     text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 22px;
+}
 
-    letter-spacing: 2px;
+/* ---------- CORE SAMPLE (signature element) ---------- */
+
+.core-card {
+    display: flex;
+    gap: 30px;
+    align-items: stretch;
+}
+
+.core-visual {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ruler {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: space-between;
+    height: 300px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: right;
+    padding: 2px 0;
+}
+
+.core-tube {
+    position: relative;
+    width: 92px;
+    height: 300px;
+    border-radius: 46px;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--soil-top) 0%, var(--soil-mid) 55%, #241c14 100%);
+    border: 1px solid rgba(243,236,217,0.1);
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.6);
+}
+
+.core-tube::after {
+    /* strata lines */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        repeating-linear-gradient(180deg, transparent 0 26px, rgba(0,0,0,0.18) 26px 27px);
+    pointer-events: none;
+}
+
+.core-fill {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 0%;
+    background: linear-gradient(180deg, var(--water), var(--water-dim));
+    transition: height 1s cubic-bezier(.4,0,.2,1);
+}
+
+.core-fill::before {
+    content: "";
+    position: absolute;
+    top: -3px; left: 0; right: 0;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.5) 0 8px, transparent 8px 16px);
+    background-size: 32px 6px;
+    animation: shimmer 1.8s linear infinite;
+    opacity: 0.65;
+}
+
+@keyframes shimmer {
+    to { background-position: 32px 0; }
+}
+
+.roots {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.core-readout {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1;
+}
+
+.moisture-value {
+    font-family: 'Fraunces', serif;
+    font-size: 64px;
+    font-weight: 600;
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.moisture-value .unit {
+    font-family: 'Inter', sans-serif;
+    font-size: 22px;
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.moisture-label {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 14.5px;
+}
+
+.moisture-target {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+}
+
+.moisture-target b {
+    color: var(--root);
+    font-weight: 600;
+}
+
+/* ---------- RIGHT COLUMN ---------- */
+
+.right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
 }
 
 .ai-decision {
-
-    font-size: 32px;
-
-    font-weight: 800;
-
-    margin-top: 10px;
+    font-family: 'Fraunces', serif;
+    font-size: 30px;
+    font-weight: 600;
+    margin-top: 4px;
+    color: var(--root);
 }
+
+.ai-decision.water { color: var(--water); }
+.ai-decision.hold { color: var(--muted); }
+.ai-decision.attn { color: var(--clay); }
 
 .reason {
-
-    color: #89978f;
-
-    margin-top: 8px;
-
-    line-height: 1.5;
-}
-
-.pump {
-
-    padding: 20px;
-
-    border-radius: 18px;
-
-    background: #101712;
-
+    color: var(--muted);
+    margin-top: 10px;
+    line-height: 1.55;
+    font-size: 14.5px;
 }
 
 .pump-status {
-
-    font-size: 25px;
-
-    font-weight: 700;
-
-    margin-top: 8px;
+    font-family: 'Fraunces', serif;
+    font-size: 24px;
+    font-weight: 600;
+    margin-top: 4px;
 }
 
+.pump-status.on { color: var(--water); }
+
 .water-animation {
-
     width: 100%;
-
-    height: 8px;
-
+    height: 6px;
     border-radius: 10px;
-
-    background: #1c2921;
-
-    margin-top: 20px;
-
+    background: rgba(243,236,217,0.06);
+    margin-top: 18px;
     overflow: hidden;
+    position: relative;
 }
 
 .water-animation::after {
-
     content: "";
-
     display: block;
-
     height: 100%;
-
     width: 0%;
-
-    background: #55e895;
-
-    transition: width 1s ease;
+    background: var(--water);
+    transition: width 0.6s ease;
 }
 
 .water-animation.active::after {
-
     width: 100%;
-
-    animation:
-        watering 1s infinite alternate;
+    animation: watering 1s infinite alternate;
 }
 
 @keyframes watering {
-
-    from {
-        transform: translateX(-10%);
-    }
-
-    to {
-        transform: translateX(10%);
-    }
+    from { transform: translateX(-8%); }
+    to { transform: translateX(8%); }
 }
 
 .controls {
-
     display: flex;
-
     gap: 10px;
-
-    margin-top: 20px;
+    margin-top: 22px;
+    flex-wrap: wrap;
 }
 
 button {
-
     border: none;
-
     border-radius: 12px;
-
     padding: 12px 18px;
-
-    font-weight: 700;
-
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
     cursor: pointer;
-
-    background: #55e895;
-
-    color: #07100a;
-
+    background: var(--water);
+    color: #06110f;
     transition: 0.2s;
 }
 
 button:hover {
-
     transform: translateY(-2px);
-
-    filter: brightness(1.1);
+    filter: brightness(1.08);
 }
 
 button.stop {
+    background: transparent;
+    color: var(--root);
+    border: 1px solid var(--line);
+}
 
-    background: #26332b;
-
-    color: white;
+button.ghost {
+    background: transparent;
+    color: var(--clay);
+    border: 1px solid rgba(217, 138, 82, 0.35);
 }
 
 .stats {
-
-    margin-top: 20px;
-
+    margin-top: 22px;
     display: grid;
-
-    grid-template-columns:
-        repeat(3, 1fr);
-
-    gap: 15px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
 }
 
 .stat {
-
-    padding: 20px;
-
+    padding: 20px 22px;
     border-radius: 18px;
-
-    background: #101712;
+    background: var(--bg-1);
+    border: 1px solid var(--line);
 }
 
 .stat-title {
-
-    color: #718078;
-
-    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--muted);
+    font-size: 10.5px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
 }
 
 .stat-value {
-
+    font-family: 'Fraunces', serif;
     font-size: 22px;
-
-    font-weight: 700;
-
-    margin-top: 5px;
+    font-weight: 600;
+    margin-top: 8px;
 }
 
 @media(max-width: 800px) {
-
-    .grid {
-        grid-template-columns: 1fr;
-    }
-
-    .stats {
-        grid-template-columns: 1fr;
-    }
+    .grid { grid-template-columns: 1fr; }
+    .core-card { flex-direction: column; }
+    .stats { grid-template-columns: 1fr; }
+    header { flex-direction: column; align-items: flex-start; gap: 16px; }
 }
 
-</style>
+/* ---------- PROBE MODAL (replaces native prompts) ---------- */
 
+.probe-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 4, 0.72);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+}
+
+.probe-overlay.open { display: flex; }
+
+.probe-modal {
+    width: 100%;
+    max-width: 420px;
+    background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 28px;
+    box-shadow: 0 40px 90px rgba(0,0,0,0.55);
+}
+
+.probe-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.probe-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    color: var(--clay);
+    text-transform: uppercase;
+}
+
+.probe-step {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.probe-progress {
+    height: 3px;
+    border-radius: 3px;
+    background: var(--line);
+    margin-bottom: 24px;
+    overflow: hidden;
+}
+
+.probe-progress-bar {
+    height: 100%;
+    background: var(--clay);
+    width: 16.66%;
+    transition: width 0.35s ease;
+}
+
+.probe-step-panel label {
+    display: block;
+    font-size: 13.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+}
+
+.probe-step-panel input[type="text"],
+.probe-step-panel input[type="number"],
+.probe-step-panel textarea {
+    width: 100%;
+    background: var(--bg-0);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: var(--root);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    outline: none;
+}
+
+.probe-step-panel textarea {
+    font-family: 'Inter', sans-serif;
+    resize: vertical;
+}
+
+.probe-step-panel input:focus,
+.probe-step-panel textarea:focus {
+    border-color: var(--water);
+}
+
+.probe-step-panel input[type="range"] {
+    width: 100%;
+    accent-color: var(--water);
+}
+
+.probe-value {
+    margin-top: 10px;
+    font-family: 'Fraunces', serif;
+    font-size: 30px;
+    font-weight: 600;
+    color: var(--water);
+}
+
+.probe-toggle {
+    display: flex;
+    gap: 10px;
+}
+
+.toggle-btn {
+    flex: 1;
+    background: var(--bg-0);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    border-radius: 12px;
+    padding: 12px;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.toggle-btn.active {
+    border-color: var(--water);
+    color: var(--water);
+    background: rgba(92,201,196,0.08);
+}
+
+.probe-footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 26px;
+    gap: 10px;
+}
+
+.probe-footer button { flex: 1; }
+
+</style>
 </head>
 
 <body>
@@ -437,136 +545,72 @@ button.stop {
 <div class="container">
 
 <header>
+    <div>
+        <div class="eyebrow">Field Monitor &mdash; Plot 04</div>
+        <div class="title">Soil Intelligence</div>
+        <div class="subtitle">Local AI irrigation control system</div>
+    </div>
 
-<div>
-
-<div class="title">
-    Soil Intelligence
-</div>
-
-<div class="subtitle">
-    Local AI irrigation control system
-</div>
-
-</div>
-
-<div class="connection">
-
-<div
-    id="connectionDot"
-    class="dot"
-></div>
-
-<span id="connectionText">
-    Connecting...
-</span>
-
-</div>
-
+    <div class="connection">
+        <div id="connectionDot" class="dot"></div>
+        <span id="connectionText">Connecting...</span>
+    </div>
 </header>
 
 
 <div class="grid">
 
+<!-- CORE SAMPLE -->
+<div class="card core-card">
 
-<!-- MOISTURE -->
+    <div class="core-visual">
+        <div class="ruler">
+            <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+        </div>
 
-<div class="card moisture-card">
+        <div class="core-tube">
+            <svg class="roots" width="60" height="20" viewBox="0 0 60 20">
+                <path d="M30 0 V6 M30 6 C24 6 20 10 16 16 M30 6 C36 6 40 10 44 16 M30 6 C28 9 26 13 24 20 M30 6 C32 9 34 13 36 20"
+                    stroke="#f3ecd9" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div id="coreFill" class="core-fill" style="height:0%"></div>
+        </div>
+    </div>
 
-<div
-    id="moistureCircle"
-    class="circle"
-    style="--moisture: 0%"
->
+    <div class="core-readout">
+        <div class="card-title">Soil Moisture</div>
+        <div class="moisture-value"><span id="moisture">--</span><span class="unit">%</span></div>
+        <div id="moistureLabel" class="moisture-label">Waiting for sensor...</div>
 
-<div class="circle-content">
-
-<div
-    id="moisture"
-    class="moisture"
->
---
-</div>
-
-<div class="percent">
-    %
-</div>
-
-</div>
-
-</div>
-
-<div
-    id="moistureLabel"
-    class="label"
->
-Waiting for sensor...
-</div>
+        <div class="moisture-target">
+            <span>Target range</span>
+            <b>55&ndash;65%</b>
+        </div>
+    </div>
 
 </div>
 
 
-<!-- AI -->
+<!-- AI + PUMP -->
+<div class="right-col">
 
-<div class="card ai-card">
+    <div class="card">
+        <div class="card-title">AI Decision</div>
+        <div id="decision" class="ai-decision">WAITING</div>
+        <div id="reason" class="reason">Waiting for sensor data...</div>
+    </div>
 
-<div class="ai-status">
+    <div class="card">
+        <div class="card-title">Irrigation System</div>
+        <div id="pumpStatus" class="pump-status">Pump off</div>
+        <div id="waterAnimation" class="water-animation"></div>
 
-<div class="ai-title">
-    AI Decision
-</div>
-
-<div
-    id="decision"
-    class="ai-decision"
->
-    WAITING
-</div>
-
-<div
-    id="reason"
-    class="reason"
->
-    Waiting for sensor data...
-</div>
-
-</div>
-
-
-<div class="pump">
-
-<div class="ai-title">
-    Irrigation System
-</div>
-
-<div
-    id="pumpStatus"
-    class="pump-status"
->
-    Pump OFF
-</div>
-
-<div
-    id="waterAnimation"
-    class="water-animation"
-></div>
-
-<div class="controls">
-
-<button onclick="water()">
-    Start Watering
-</button>
-
-<button
-    class="stop"
-    onclick="stopWatering()"
->
-    Stop
-</button>
-
-</div>
-
-</div>
+        <div class="controls">
+            <button onclick="water()">Start watering</button>
+            <button class="stop" onclick="stopWatering()">Stop</button>
+            <button class="ghost" onclick="openProbeModal()">Simulate stack</button>
+        </div>
+    </div>
 
 </div>
 
@@ -574,243 +618,245 @@ Waiting for sensor...
 
 
 <div class="stats">
-
-<div class="stat">
-
-<div class="stat-title">
-    RAW SENSOR
-</div>
-
-<div
-    id="raw"
-    class="stat-value"
->
-    --
-</div>
-
-</div>
-
-<div class="stat">
-
-<div class="stat-title">
-    SYSTEM MODE
-</div>
-
-<div
-    id="mode"
-    class="stat-value"
->
-    --
+    <div class="stat">
+        <div class="stat-title">Raw Sensor</div>
+        <div id="raw" class="stat-value">--</div>
+    </div>
+    <div class="stat">
+        <div class="stat-title">System Mode</div>
+        <div id="mode" class="stat-value">--</div>
+    </div>
+    <div class="stat">
+        <div class="stat-title">Target</div>
+        <div class="stat-value">60%</div>
+    </div>
 </div>
 
 </div>
 
-<div class="stat">
 
-<div class="stat-title">
-    TARGET
-</div>
+<!-- PROBE MODAL -->
+<div id="probeOverlay" class="probe-overlay">
+    <div class="probe-modal">
 
-<div class="stat-value">
-    60%
-</div>
+        <div class="probe-header">
+            <span class="probe-eyebrow">Manual probe insert</span>
+            <span class="probe-step">1 reading</span>
+        </div>
 
-</div>
+        <div class="probe-body">
 
-</div>
+            <div class="probe-step-panel">
+                <label>Moisture reading &mdash; everything else (raw sensor, decision, pump) is derived from this</label>
+                <input type="range" id="probeMoisture" min="0" max="100" value="42" oninput="document.getElementById('probeMoistureVal').innerText = this.value">
+                <div class="probe-value"><span id="probeMoistureVal">42</span>%</div>
+            </div>
 
+        </div>
+
+        <div class="probe-footer">
+            <button type="button" class="stop" onclick="closeProbeModal()">Cancel</button>
+            <button type="button" onclick="applyProbeReadings()">Apply</button>
+        </div>
+
+    </div>
 </div>
 
 
 <script>
 
-async function updateDashboard() {
+let simulationMode = false;
+let simState = null;      // holds the current simulated dashboard state once simulation starts
+let simWaterTimer = null; // interval driving moisture rise while the simulated pump runs
 
-    try {
-
-        const response =
-            await fetch("/api/state");
-
-        const data =
-            await response.json();
-
-
-        // CONNECTION
-
-        const dot =
-            document.getElementById(
-                "connectionDot"
-            );
-
-        const connectionText =
-            document.getElementById(
-                "connectionText"
-            );
-
-        if (data.connected) {
-
-            dot.classList.add("connected");
-
-            connectionText.innerText =
-                "Arduino Connected";
-
-        } else {
-
-            dot.classList.remove(
-                "connected"
-            );
-
-            connectionText.innerText =
-                "Arduino Offline";
-        }
-
-
-        // MOISTURE
-
-        const moisture =
-            data.moisture ?? 0;
-
-        document.getElementById(
-            "moisture"
-        ).innerText =
-            data.moisture ?? "--";
-
-        document.getElementById(
-            "raw"
-        ).innerText =
-            data.raw_moisture ?? "--";
-
-        document.getElementById(
-            "moistureCircle"
-        ).style.setProperty(
-            "--moisture",
-            `${moisture}%`
-        );
-
-
-        // LABEL
-
-        const label =
-            document.getElementById(
-                "moistureLabel"
-            );
-
-        if (moisture < 35) {
-
-            label.innerText =
-                "Soil is dry";
-
-        } else if (moisture < 60) {
-
-            label.innerText =
-                "Moisture is moderate";
-
-        } else {
-
-            label.innerText =
-                "Optimal moisture";
-        }
-
-
-        // AI
-
-        document.getElementById(
-            "decision"
-        ).innerText =
-            data.ai_decision;
-
-        document.getElementById(
-            "reason"
-        ).innerText =
-            data.ai_reason || "No analysis yet.";
-
-
-        // PUMP
-
-        const pumpStatus =
-            document.getElementById(
-                "pumpStatus"
-            );
-
-        const animation =
-            document.getElementById(
-                "waterAnimation"
-            );
-
-        if (data.pump) {
-
-            pumpStatus.innerText =
-                "Pump ON";
-
-            animation.classList.add(
-                "active"
-            );
-
-        } else {
-
-            pumpStatus.innerText =
-                "Pump OFF";
-
-            animation.classList.remove(
-                "active"
-            );
-        }
-
-
-        // MODE
-
-        document.getElementById(
-            "mode"
-        ).innerText =
-            data.mode.toUpperCase();
-
-    }
-
-    catch (error) {
-
-        console.error(error);
-
-    }
+function openProbeModal() {
+    document.getElementById('probeMoisture').value = simState ? simState.moisture : 42;
+    document.getElementById('probeMoistureVal').innerText = document.getElementById('probeMoisture').value;
+    document.getElementById('probeOverlay').classList.add('open');
 }
 
+function closeProbeModal() {
+    document.getElementById('probeOverlay').classList.remove('open');
+}
+
+// Derives raw sensor value, AI decision and reasoning purely from a moisture %.
+function deriveFromMoisture(moisture, pumpOn) {
+
+    const raw = Math.round(Math.min(980, Math.max(250, 950 - moisture * 5.5)));
+
+    let decision, reason;
+
+    if (pumpOn) {
+        decision = 'WATERING';
+        reason = 'Pump engaged — delivering water to bring moisture back into the target range.';
+    } else if (moisture < 35) {
+        decision = 'WATER';
+        reason = 'Moisture is below the minimum threshold for healthy root uptake.';
+    } else if (moisture < 60) {
+        decision = 'MONITOR';
+        reason = 'Moisture is within range but trending toward the lower bound.';
+    } else {
+        decision = 'DO_NOT_WATER';
+        reason = 'Moisture is above minimum threshold.';
+    }
+
+    return { raw_moisture: raw, ai_decision: decision, ai_reason: reason };
+}
+
+function applyProbeReadings() {
+
+    const moisture = Number(document.getElementById('probeMoisture').value);
+    const derived = deriveFromMoisture(moisture, false);
+
+    simulationMode = true;
+
+    simState = {
+        connected: true,
+        moisture: moisture,
+        pump: false,
+        mode: 'simulated',
+        raw_moisture: derived.raw_moisture,
+        ai_decision: derived.ai_decision,
+        ai_reason: derived.ai_reason
+    };
+
+    applyDashboard(simState);
+    closeProbeModal();
+}
+
+// Runs while the simulated pump is on: moisture climbs toward the target range.
+function startSimWatering() {
+
+    clearInterval(simWaterTimer);
+
+    simState.pump = true;
+    const derivedNow = deriveFromMoisture(simState.moisture, true);
+    Object.assign(simState, derivedNow);
+    applyDashboard(simState);
+
+    simWaterTimer = setInterval(() => {
+
+        simState.moisture = Math.min(100, simState.moisture + 3);
+        const derived = deriveFromMoisture(simState.moisture, true);
+        simState.raw_moisture = derived.raw_moisture;
+        simState.ai_decision = derived.ai_decision;
+        simState.ai_reason = derived.ai_reason;
+
+        applyDashboard(simState);
+
+        if (simState.moisture >= 65) {
+            stopSimWatering();
+        }
+
+    }, 1200);
+}
+
+function stopSimWatering() {
+
+    clearInterval(simWaterTimer);
+    simWaterTimer = null;
+
+    if (!simState) return;
+
+    simState.pump = false;
+    const derived = deriveFromMoisture(simState.moisture, false);
+    Object.assign(simState, derived);
+    applyDashboard(simState);
+}
+
+function decisionClass(decision) {
+    const d = (decision || '').toUpperCase();
+    if (d.includes('DO_NOT') || d === 'HOLD') return 'hold';
+    if (d.includes('WATER')) return 'water';
+    if (d.includes('MONITOR') || d.includes('ATTN')) return 'attn';
+    return '';
+}
+
+function applyDashboard(data) {
+
+    const dot = document.getElementById("connectionDot");
+    const connectionText = document.getElementById("connectionText");
+
+    if (data.connected) {
+        dot.classList.add("connected");
+        connectionText.innerText = "Arduino connected";
+    } else {
+        dot.classList.remove("connected");
+        connectionText.innerText = "Arduino offline";
+    }
+
+    const moisture = data.moisture ?? 0;
+
+    document.getElementById("moisture").innerText = data.moisture ?? "--";
+    document.getElementById("raw").innerText = data.raw_moisture ?? "--";
+    document.getElementById("coreFill").style.height = `${moisture}%`;
+
+    const label = document.getElementById("moistureLabel");
+    if (moisture < 35) label.innerText = "Soil is dry";
+    else if (moisture < 60) label.innerText = "Moisture is moderate";
+    else label.innerText = "Optimal moisture";
+
+    const decisionEl = document.getElementById("decision");
+    decisionEl.innerText = data.ai_decision;
+    decisionEl.className = "ai-decision " + decisionClass(data.ai_decision);
+
+    document.getElementById("reason").innerText = data.ai_reason || "No analysis yet.";
+
+    const pumpStatus = document.getElementById("pumpStatus");
+    const animation = document.getElementById("waterAnimation");
+
+    if (data.pump) {
+        pumpStatus.innerText = "Pump on";
+        pumpStatus.classList.add("on");
+        animation.classList.add("active");
+    } else {
+        pumpStatus.innerText = "Pump off";
+        pumpStatus.classList.remove("on");
+        animation.classList.remove("active");
+    }
+
+    document.getElementById("mode").innerText = data.mode.toUpperCase();
+}
+
+async function updateDashboard() {
+
+    if (simulationMode) return;
+
+    try {
+        const response = await fetch("/api/state");
+        const data = await response.json();
+        applyDashboard(data);
+    } catch (error) {
+        console.error(error);
+    }
+}
 
 async function water() {
 
-    await fetch(
-        "/api/water",
-        {
-            method: "POST"
-        }
-    );
+    if (simulationMode) {
+        startSimWatering();
+        return;
+    }
 
+    await fetch("/api/water", { method: "POST" });
     updateDashboard();
 }
-
 
 async function stopWatering() {
 
-    await fetch(
-        "/api/stop",
-        {
-            method: "POST"
-        }
-    );
+    if (simulationMode) {
+        stopSimWatering();
+        return;
+    }
 
+    await fetch("/api/stop", { method: "POST" });
     updateDashboard();
 }
 
-
-// Update every second
-
-setInterval(
-    updateDashboard,
-    1000
-);
-
+setInterval(updateDashboard, 1000);
 updateDashboard();
 
 </script>
 
 </body>
-
 </html>
