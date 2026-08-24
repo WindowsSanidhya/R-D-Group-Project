@@ -1,6 +1,5 @@
 import time
 import threading
-
 import serial
 import serial.tools.list_ports
 
@@ -11,563 +10,283 @@ from flask import Flask, jsonify, send_from_directory
 # CONFIG
 # ============================================================
 
-SERIAL_BAUD = 115200
+BAUD_RATE = 115200
+
+MINIMUM_MOISTURE = 65
+TARGET_MOISTURE = 65
+MAX_WATERING_TIME = 30
 
 
-SERIAL_PORT = None
-
-# Moisture below this value starts watering.
-MINIMUM_MOISTURE = 35
-
-# Moisture at or above this value stops watering.
-TARGET_MOISTURE = 60
-
-# How often the system checks moisture while in normal mode.
-NORMAL_INTERVAL = 30
-
-# How often the system checks moisture while watering.
-WATERING_INTERVAL = 1
+app = Flask(__name__)
 
 
 # ============================================================
-# FLASK
+# STATE
 # ============================================================
-
-app = Flask(__name__, static_folder="frontend")
-
-
-# ============================================================
-# GLOBAL STATE
-# ============================================================
-
-arduino = None
 
 state = {
     "connected": False,
-    "moisture": None,
-    "raw_moisture": None,
+    "moisture": 0,
+    "raw_moisture": 0,
     "pump": False,
     "mode": "normal",
-
-    
     "ai_decision": "WAITING",
-    "ai_reason": "",
-
-    "last_update": None,
-    "error": None
+    "ai_reason": "Waiting for sensor data..."
 }
 
-state_lock = threading.Lock()
 
-# Prevent multiple threads from accessing the Arduino
-# serial connection at the same time.
+arduino = None
 serial_lock = threading.Lock()
+watering_started = None
 
 
 # ============================================================
-# SERIAL CONNECTION
+# FIND ARDUINO
 # ============================================================
 
-def find_arduino_port():
-
-    if SERIAL_PORT:
-        return SERIAL_PORT
-
-    ports = serial.tools.list_ports.comports()
-
-    for port in ports:
-
-        description = port.description.lower()
-
-        if (
-            "arduino" in description
-            or "usb serial" in description
-            or "ch340" in description
-            or "uno" in description
-        ):
-            return port.device
-
-    return None
-
-
-def connect_arduino():
-
+def find_arduino():
     global arduino
 
     while True:
+        for port in serial.tools.list_ports.comports():
+            try:
+                print("[CONNECT] Checking", port.device)
 
-        try:
-
-            # If already connected, don't create another connection.
-            if arduino is not None and arduino.is_open:
-
-                time.sleep(3)
-                continue
-
-            port = find_arduino_port()
-
-            if not port:
-
-                with state_lock:
-
-                    state["connected"] = False
-                    state["error"] = "Arduino not found"
-
-                print(
-                    "Arduino not found. "
-                    "Server is still running. Retrying..."
+                ser = serial.Serial(
+                    port.device,
+                    BAUD_RATE,
+                    timeout=2
                 )
 
                 time.sleep(3)
-                continue
 
-            print(
-                f"Connecting to Arduino on {port}..."
-            )
+                ser.reset_input_buffer()
 
-            new_arduino = serial.Serial(
-                port,
-                SERIAL_BAUD,
-                timeout=2
-            )
+                ser.write(b"PING\n")
+                ser.flush()
 
-            time.sleep(2)
+                reply = (
+                    ser.readline()
+                    .decode(errors="ignore")
+                    .strip()
+                )
 
-            arduino = new_arduino
+                print("[CONNECT] Reply:", reply)
 
-            with state_lock:
+                if reply == "PONG":
+                    arduino = ser
+                    state["connected"] = True
 
-                state["connected"] = True
-                state["error"] = None
+                    print("[CONNECT] Arduino connected")
+                    return
 
-            print("Arduino connected.")
+                ser.close()
 
-            # Start monitoring once Arduino is connected.
-            monitoring_thread = threading.Thread(
-                target=monitoring_loop,
-                daemon=True
-            )
+            except Exception as e:
+                print("[CONNECT ERROR]", e)
 
-            monitoring_thread.start()
-
-            # Stay in this loop and monitor the connection.
-            while arduino is not None and arduino.is_open:
-
-                time.sleep(2)
-
-            print(
-                "Arduino disconnected. "
-                "Searching again..."
-            )
-
-            with state_lock:
-
-                state["connected"] = False
-                state["pump"] = False
-                state["error"] = "Arduino disconnected"
-
-        except Exception as e:
-
-            print(
-                "Arduino connection error:",
-                e
-            )
-
-            try:
-
-                if arduino is not None and arduino.is_open:
-                    arduino.close()
-
-            except Exception:
-                pass
-
-            arduino = None
-
-            with state_lock:
-
-                state["connected"] = False
-                state["pump"] = False
-                state["error"] = str(e)
-
-            time.sleep(3)
+        print("[CONNECT] Waiting for Arduino...")
+        time.sleep(3)
 
 
 # ============================================================
-# SERIAL COMMANDS
+# SERIAL COMMAND
 # ============================================================
 
-def send_command(command):
-
+def serial_command(command):
     global arduino
 
-    if arduino is None or not arduino.is_open:
+    if arduino is None:
         return None
 
     try:
-
         with serial_lock:
 
             arduino.reset_input_buffer()
 
+            print("--------------------------")
+            print("SERIAL COMMAND:", command)
+            print("Sending...")
+
             arduino.write(
-                (command + "\n").encode("utf-8")
+                (command + "\n").encode()
             )
 
             arduino.flush()
 
-            response = arduino.readline().decode(
-                "utf-8",
-                errors="ignore"
-            ).strip()
+            response = (
+                arduino.readline()
+                .decode(errors="ignore")
+                .strip()
+            )
+
+            print("Arduino response:", response)
+            print("--------------------------")
 
             return response
 
     except Exception as e:
+        print("SERIAL ERROR:", e)
 
-        print(
-            "Serial error:",
-            e
-        )
-
-        try:
-
-            arduino.close()
-
-        except Exception:
-            pass
-
+        state["connected"] = False
         arduino = None
 
-        with state_lock:
-
-            state["connected"] = False
-            state["pump"] = False
-            state["error"] = str(e)
-
         return None
 
 
 # ============================================================
-# MOISTURE SENSOR
+# SENSOR AI
 # ============================================================
 
-def get_moisture():
+def read_sensor():
+    global watering_started
 
-    response = send_command(
-        "GET_MOISTURE"
-    )
+    raw = serial_command("GET_MOISTURE")
 
-    if not response:
-        return None
+    if raw is None:
+        return
 
     try:
+        raw_value = int(raw)
 
-        # Expected Arduino response:
-        #
-        # MOISTURE:42:RAW:512
-
-        parts = response.split(":")
-
-        if len(parts) != 4:
-            return None
-
-        if parts[0] != "MOISTURE":
-            return None
-
-        moisture = int(parts[1])
-        raw = int(parts[3])
-
-        with state_lock:
-
-            state["moisture"] = moisture
-            state["raw_moisture"] = raw
-            state["last_update"] = time.time()
-
-        return moisture
-
-    except Exception as e:
-
-        print(
-            "Moisture parsing error:",
-            e
+        moisture = int(
+            ((950 - raw_value) / (950 - 250)) * 100
         )
 
-        return None
-
-
-# ============================================================
-# PUMP CONTROL
-# ============================================================
-
-def start_pump():
-
-    response = send_command(
-        "START_PUMP"
-    )
-
-    if response and (
-        response == "PUMP:ON"
-        or response == "PUMP_ALREADY_ON"
-    ):
-
-        with state_lock:
-            state["pump"] = True
-
-        return True
-
-    return False
-
-
-def stop_pump():
-
-    response = send_command(
-        "STOP_PUMP"
-    )
-
-    if response == "PUMP:OFF":
-
-        with state_lock:
-            state["pump"] = False
-
-        return True
-
-    return False
-
-
-# ============================================================
-# MOISTURE DECISION
-# ============================================================
-
-def decide_watering(moisture):
-
-    if moisture < MINIMUM_MOISTURE:
-
-        return (
-            "WATER",
-            f"Soil moisture is below "
-            f"{MINIMUM_MOISTURE}%."
+        moisture = max(
+            0,
+            min(100, moisture)
         )
 
-    return (
-        "NO_WATER",
-        f"Soil moisture is at or above "
-        f"{MINIMUM_MOISTURE}%."
-    )
+        state["raw_moisture"] = raw_value
+        state["moisture"] = moisture
+
+        print("[AI] Moisture:", moisture, "%")
 
 
-# ============================================================
-# MONITORING
-# ============================================================
-
-def monitoring_loop():
-
-    while True:
-
-        try:
-
-            # If Arduino disconnects, stop this monitoring
-            # thread. The connection thread will restart it
-            # when Arduino reconnects.
-            if arduino is None or not arduino.is_open:
-
-                return
-
-            with state_lock:
-                mode = state["mode"]
-
-            moisture = get_moisture()
-
-            if moisture is None:
-
-                time.sleep(3)
-                continue
-
-            # ==================================================
-            # NORMAL MODE
-            # ==================================================
-
-            if mode == "normal":
-
-                print(
-                    f"[NORMAL] Moisture: "
-                    f"{moisture}%"
-                )
-
-                decision, reason = decide_watering(
-                    moisture
-                )
-
-                with state_lock:
-
-                    state["ai_decision"] = decision
-                    state["ai_reason"] = reason
-
-                if decision == "WATER":
-
-                    print(
-                        "Soil is dry. "
-                        "Starting watering."
-                    )
-
-                    if start_pump():
-
-                        with state_lock:
-                            state["mode"] = "watering"
-
-                else:
-
-                    print(
-                        "Soil moisture acceptable."
-                    )
-
-            # ==================================================
-            # WATERING MODE
-            # ==================================================
-
-            elif mode == "watering":
-
-                print(
-                    f"[WATERING] Moisture: "
-                    f"{moisture}%"
-                )
-
-                # Stop once target moisture is reached.
-                if moisture >= TARGET_MOISTURE:
-
-                    print(
-                        "Target moisture reached."
-                    )
-
-                    stop_pump()
-
-                    with state_lock:
-
-                        state["mode"] = "normal"
-
-                        state["ai_decision"] = "NO_WATER"
-
-                        state["ai_reason"] = (
-                            "Target moisture reached."
-                        )
-
-                else:
-
-                    # Keep the pump running.
-                    if not state["pump"]:
-
-                        start_pump()
-
-            with state_lock:
-                current_mode = state["mode"]
-
-            if current_mode == "watering":
-
-                time.sleep(
-                    WATERING_INTERVAL
-                )
-
-            else:
-
-                time.sleep(
-                    NORMAL_INTERVAL
-                )
-
-        except Exception as e:
-
-            print(
-                "Monitoring error:",
-                e
-            )
-
-            time.sleep(3)
-
-
-# ============================================================
-# API
-# ============================================================
-
-@app.route("/api/state")
-def api_state():
-
-    with state_lock:
-
-        return jsonify(state)
-
-
-@app.route("/api/water", methods=["POST"])
-def api_water():
-
-    if not state["connected"]:
-
-        return jsonify({
-            "success": False,
-            "error": "Arduino not connected"
-        }), 503
-
-    if start_pump():
-
-        with state_lock:
-
-            state["mode"] = "watering"
+        if moisture < MINIMUM_MOISTURE:
 
             state["ai_decision"] = "WATER"
 
-            state["ai_reason"] = (
-                "Manual watering activated."
-            )
+            if not state["pump"]:
 
-        return jsonify({
-            "success": True
-        })
+                result = serial_command(
+                    "START_PUMP"
+                )
 
-    return jsonify({
-        "success": False,
-        "error": "Failed to start pump"
-    }), 500
+                if result == "PUMP_STARTED":
+                    state["pump"] = True
+                    watering_started = time.time()
 
 
-@app.route("/api/stop", methods=["POST"])
-def api_stop():
+        elif moisture >= TARGET_MOISTURE:
 
-    if not state["connected"]:
+            state["ai_decision"] = "DO_NOT_WATER"
 
-        return jsonify({
-            "success": False,
-            "error": "Arduino not connected"
-        }), 503
+            if state["pump"]:
 
-    if stop_pump():
+                serial_command(
+                    "STOP_PUMP"
+                )
 
-        with state_lock:
+                state["pump"] = False
 
-            state["mode"] = "normal"
 
-            state["ai_decision"] = "NO_WATER"
+        else:
 
-            state["ai_reason"] = (
-                "Pump manually stopped."
-            )
+            state["ai_decision"] = "MONITOR"
 
-        return jsonify({
-            "success": True
-        })
 
-    return jsonify({
-        "success": False,
-        "error": "Failed to stop pump"
-    }), 500
+    except Exception:
+        print("Invalid moisture:", raw)
+
+
+
+def sensor_loop():
+
+    while True:
+
+        if state["connected"]:
+            read_sensor()
+
+        time.sleep(2)
 
 
 # ============================================================
-# FRONTEND
+# WEB
 # ============================================================
 
 @app.route("/")
 def index():
 
     return send_from_directory(
-        "frontend",
+        ".",
         "index.html"
+    )
+
+
+@app.route("/api/state")
+def api_state():
+
+    return jsonify(state)
+
+
+
+@app.post("/api/water")
+def water():
+
+    global watering_started
+
+    print("\n========== BUTTON CLICK ==========")
+    print("Start watering pressed")
+
+    result = serial_command(
+        "START_PUMP"
+    )
+
+    if result == "PUMP_STARTED":
+
+        print("SUCCESS: Pump ON")
+
+        state["pump"] = True
+        state["mode"] = "manual"
+
+        watering_started = time.time()
+
+    else:
+
+        print("FAILED: Pump command rejected")
+
+
+    return jsonify(
+        {
+            "sent": "START_PUMP",
+            "response": result
+        }
+    )
+
+
+
+@app.post("/api/stop")
+def stop():
+
+    global watering_started
+
+    print("Stop pressed")
+
+    result = serial_command(
+        "STOP_PUMP"
+    )
+
+    state["pump"] = False
+    watering_started = None
+
+
+    return jsonify(
+        {
+            "sent": "STOP_PUMP",
+            "response": result
+        }
     )
 
 
@@ -577,26 +296,20 @@ def index():
 
 if __name__ == "__main__":
 
-    # Arduino connection happens in the background.
-    # Flask starts immediately.
-    connection_thread = threading.Thread(
-        target=connect_arduino,
+    threading.Thread(
+        target=find_arduino,
         daemon=True
-    )
+    ).start()
 
-    connection_thread.start()
 
-    print(
-        "Starting Soil Intelligence server..."
-    )
+    threading.Thread(
+        target=sensor_loop,
+        daemon=True
+    ).start()
 
-    print(
-        "Dashboard: "
-        "http://127.0.0.1:5000/"
-    )
 
     app.run(
-        host="127.0.0.1",
+        host="0.0.0.0",
         port=5000,
         debug=False
     )

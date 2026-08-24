@@ -2,188 +2,308 @@
     Smart Soil AI Controller
     Arduino Uno R3
 
-    Soil Moisture Sensor:
-        Signal -> A0
+    Soil Moisture:
+        VCC -> 5V
+        GND -> GND
+        SIG -> A0
 
-    Pump/Relay:
-        Control -> D8
+    Relay:
+        IN -> D8
+        VCC -> 5V
+        GND -> GND
 
-    USB Serial protocol:
+    Relay type:
+        HIGH level trigger
 
+    Commands:
+
+        PING
         GET_MOISTURE
         START_PUMP
         STOP_PUMP
-        SET_MODE:NORMAL
-        SET_MODE:WATERING
-        PING
-
-    Arduino automatically shuts the pump off if the
-    maximum watering time is exceeded.
 */
 
-const int MOISTURE_PIN = A0;
-const int PUMP_PIN = 8;
 
-// Change these after calibrating your actual soil/sensor.
-const int DRY_VALUE = 800;
-const int WET_VALUE = 300;
+// ===============================
+// PINS
+// ===============================
 
-// Absolute safety cutoff.
-const unsigned long MAX_PUMP_RUNTIME = 30000UL; // 30 seconds
+const byte MOISTURE_PIN = A0;
+const byte RELAY_PIN = 8;
+
+
+// HIGH trigger relay
+const byte RELAY_ON  = HIGH;
+const byte RELAY_OFF = LOW;
+
+
+
+// ===============================
+// SETTINGS
+// ===============================
+
+const unsigned long MAX_WATER_TIME = 60000; // 60 seconds
+
+const unsigned long MIN_RUN_TIME = 10000;   // minimum 10 sec run
+
+const byte START_RETRIES = 3;
+
+const unsigned long RETRY_DELAY = 500;
+
+
+
+// ===============================
+// STATE
+// ===============================
 
 bool pumpRunning = false;
-unsigned long pumpStartTime = 0;
 
-String inputBuffer = "";
+unsigned long wateringStart = 0;
 
-void setup() {
+
+
+// ===============================
+// SETUP
+// ===============================
+
+void setup()
+{
+
+    digitalWrite(
+        RELAY_PIN,
+        RELAY_OFF
+    );
+
+
+    pinMode(
+        RELAY_PIN,
+        OUTPUT
+    );
+
+
+    digitalWrite(
+        RELAY_PIN,
+        RELAY_OFF
+    );
+
+
     Serial.begin(115200);
 
-    pinMode(MOISTURE_PIN, INPUT);
-    pinMode(PUMP_PIN, OUTPUT);
+    Serial.setTimeout(1000);
 
-    digitalWrite(PUMP_PIN, LOW);
 
     delay(500);
 
+
     Serial.println("READY");
+
 }
 
-void loop() {
 
-    readSerialCommands();
 
-    // HARD SAFETY CUTOFF
-    if (pumpRunning) {
-        unsigned long runtime = millis() - pumpStartTime;
+// ===============================
+// LOOP
+// ===============================
 
-        if (runtime >= MAX_PUMP_RUNTIME) {
-            stopPump();
-            Serial.println("SAFETY_CUTOFF");
-        }
+void loop()
+{
+
+    handleSerial();
+
+
+
+    if(
+        pumpRunning &&
+        millis() - wateringStart >= MAX_WATER_TIME
+    )
+    {
+
+        stopPump();
+
+        Serial.println(
+            "AUTO_STOP"
+        );
+
     }
+
 }
 
-void readSerialCommands() {
 
-    while (Serial.available() > 0) {
 
-        char c = Serial.read();
+// ===============================
+// SERIAL HANDLER
+// ===============================
 
-        if (c == '\n') {
+void handleSerial()
+{
 
-            inputBuffer.trim();
+    if(!Serial.available())
+        return;
 
-            if (inputBuffer.length() > 0) {
-                processCommand(inputBuffer);
-            }
 
-            inputBuffer = "";
-        }
-        else {
-            inputBuffer += c;
-        }
-    }
-}
+    String command =
+        Serial.readStringUntil('\n');
 
-void processCommand(String command) {
 
     command.trim();
 
-    if (command == "GET_MOISTURE") {
 
-        sendMoisture();
-    }
 
-    else if (command == "START_PUMP") {
-
-        startPump();
-    }
-
-    else if (command == "STOP_PUMP") {
-
-        stopPump();
-    }
-
-    else if (command == "PING") {
+    if(command == "PING")
+    {
 
         Serial.println("PONG");
+
     }
 
-    else if (command == "STATUS") {
 
-        sendStatus();
+    else if(command == "GET_MOISTURE")
+    {
+
+        Serial.println(
+            analogRead(MOISTURE_PIN)
+        );
+
     }
 
-    else {
 
-        Serial.print("ERROR:UNKNOWN_COMMAND:");
-        Serial.println(command);
+    else if(command == "START_PUMP")
+    {
+
+        if(!pumpRunning)
+        {
+            startPump();
+
+            Serial.println(
+                "PUMP_STARTED"
+            );
+        }
+        else
+        {
+            Serial.println(
+                "PUMP_ALREADY_RUNNING"
+            );
+        }
+
     }
+
+
+    else if(command == "STOP_PUMP")
+    {
+
+        stopPump();
+
+        Serial.println(
+            "PUMP_STOPPED"
+        );
+
+    }
+
+
+    else
+    {
+
+        Serial.print(
+            "UNKNOWN_COMMAND:"
+        );
+
+        Serial.println(
+            command
+        );
+
+    }
+
 }
 
-void sendMoisture() {
 
-    int rawValue = analogRead(MOISTURE_PIN);
 
-    int moisturePercent = convertToPercentage(rawValue);
+// ===============================
+// PUMP START
+// ===============================
 
-    Serial.print("MOISTURE:");
-    Serial.print(moisturePercent);
+void startPump()
+{
 
-    Serial.print(":RAW:");
-    Serial.println(rawValue);
-}
-
-int convertToPercentage(int rawValue) {
-
-    // Sensor resistance/value decreases as soil gets wetter.
-    int percentage = map(
-        rawValue,
-        DRY_VALUE,
-        WET_VALUE,
-        0,
-        100
+    Serial.println(
+        "STARTING_PUMP"
     );
 
-    percentage = constrain(percentage, 0, 100);
 
-    return percentage;
+    for(byte i = 0; i < START_RETRIES; i++)
+    {
+
+        digitalWrite(
+            RELAY_PIN,
+            RELAY_ON
+        );
+
+
+        delay(RETRY_DELAY);
+
+
+        digitalWrite(
+            RELAY_PIN,
+            RELAY_OFF
+        );
+
+
+        delay(RETRY_DELAY);
+
+    }
+
+
+
+    // Final continuous ON
+
+    digitalWrite(
+        RELAY_PIN,
+        RELAY_ON
+    );
+
+
+    pumpRunning = true;
+
+
+    wateringStart =
+        millis();
+
+
+    Serial.println(
+        "PUMP_ON"
+    );
+
 }
 
-void startPump() {
 
-    if (pumpRunning) {
-        Serial.println("PUMP_ALREADY_ON");
+
+// ===============================
+// PUMP STOP
+// ===============================
+
+void stopPump()
+{
+
+    // Prevent instant shutdown
+    if(
+        pumpRunning &&
+        millis() - wateringStart < MIN_RUN_TIME
+    )
+    {
         return;
     }
 
-    digitalWrite(PUMP_PIN, HIGH);
 
-    pumpRunning = true;
-    pumpStartTime = millis();
+    digitalWrite(
+        RELAY_PIN,
+        RELAY_OFF
+    );
 
-    Serial.println("PUMP:ON");
-}
-
-void stopPump() {
-
-    digitalWrite(PUMP_PIN, LOW);
 
     pumpRunning = false;
 
-    Serial.println("PUMP:OFF");
-}
 
-void sendStatus() {
+    Serial.println(
+        "PUMP_OFF"
+    );
 
-    Serial.print("STATUS:PUMP=");
-    Serial.print(pumpRunning ? "ON" : "OFF");
-
-    Serial.print(":MOISTURE=");
-
-    int rawValue = analogRead(MOISTURE_PIN);
-    int moisture = convertToPercentage(rawValue);
-
-    Serial.println(moisture);
 }
